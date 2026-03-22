@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find ./src/lib -name *.ts -o -name *.tsx)",
+      "Bash(npm run:*)",
+      "Bash(for dir:*)",
+      "Bash(do echo:*)",
+      "Read(//c/Codings/Task1/timeaudit/**)",
+      "Bash(done)"
+    ]
+  }
+}
