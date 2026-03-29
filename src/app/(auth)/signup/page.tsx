@@ -18,9 +18,14 @@ export default function SignupPage() {
     try {
       const result = await signup(formData);
       if (result?.error) toast.error(result.error);
-    } catch (error: unknown) {
-      if (typeof error === "string" && error === "NEXT_REDIRECT") throw error;
-      if (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) throw error;
+    } catch (error: any) {
+      if (
+        (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) ||
+        (error?.digest?.includes("NEXT_REDIRECT")) ||
+        (typeof error === "string" && error === "NEXT_REDIRECT")
+      ) {
+        throw error;
+      }
       toast.error("An unexpected error occurred");
     } finally {
       setIsLoading(false);
@@ -40,9 +45,14 @@ export default function SignupPage() {
       } else if (result?.url) {
         window.location.href = result.url;
       }
-    } catch (error: unknown) {
-      if (typeof error === "string" && error === "NEXT_REDIRECT") throw error;
-      if (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) throw error;
+    } catch (error: any) {
+      if (
+        (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) ||
+        (error?.digest?.includes("NEXT_REDIRECT")) ||
+        (typeof error === "string" && error === "NEXT_REDIRECT")
+      ) {
+        throw error;
+      }
       toast.error("Failed to sign in with Google");
     } finally {
       setIsGoogleLoading(false);

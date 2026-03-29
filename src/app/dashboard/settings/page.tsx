@@ -15,6 +15,7 @@ const preferences = [
   { label: "Smart Notifications", description: "AI-timed nudges and email digests", icon: Bell, toggle: true, enabled: true },
   { label: "Dark Mode", description: "Apperance theme", icon: Moon, toggle: true, enabled: true },
   { label: "Language", description: "Interface language", icon: Globe, toggle: false, value: "English" },
+  { label: "Welcome Tour", description: "Re-onboard with a guided walkthrough", icon: Sparkles, reload: true },
 ];
 
 export default function SettingsPage() {
@@ -205,6 +206,13 @@ export default function SettingsPage() {
                       <div className={`w-12 h-6 rounded-full cursor-pointer transition-colors relative border ${pref.enabled ? 'bg-[#8BACFF]/20 border-[#8BACFF]/40' : 'bg-[var(--surface-3)] border-[var(--border)]'}`}>
                         <div className={`w-5 h-5 rounded-full shadow-md absolute top-0.5 transition-all ${pref.enabled ? 'left-[22px] bg-[#8BACFF]' : 'left-0.5 bg-[var(--foreground)]/50'}`} />
                       </div>
+                    ) : pref.reload ? (
+                      <button 
+                        onClick={() => { localStorage.removeItem("timeaudit_tour_completed_v2"); window.location.href = "/dashboard"; }}
+                        className="text-[11px] font-bold uppercase tracking-wider text-[var(--primary)] px-2.5 py-1.5 rounded-lg bg-[var(--primary)]/10 border border-[var(--primary)]/20 hover:bg-[var(--primary)]/20 transition-all"
+                      >
+                        Restart
+                      </button>
                     ) : (
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] px-2 py-1 rounded bg-[var(--surface-2)] border border-[var(--border)]">{pref.value}</span>
                     )}

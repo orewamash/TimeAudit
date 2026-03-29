@@ -55,6 +55,19 @@ export async function POST(request: Request) {
 
     const supabase = await createClient();
 
+    // Perform a quick preliminary check before inserting
+    const quickCheck = classifyActivityText(raw_text);
+    if (quickCheck.durationMin === 0) {
+      return NextResponse.json(
+        { error: "Please specify a time (e.g. '1 hour' or '30 mins')", code: "VALIDATION_ERROR" },
+        { status: 400 }
+      );
+    }
+    if (quickCheck.activityName === "Unrecognized Work") {
+      // If keyword check fails, we MUST use AI to try and salvage it.
+      // If AI also fails, then we error.
+    }
+
     const { data, error } = await supabase
       .from("log_entries")
       .insert({
@@ -70,13 +83,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message, code: "INTERNAL_ERROR" }, { status: 500 });
     }
 
-    // Trigger async AI extraction (fire & forget for fast response)
+    // Await the AI classification so the user doesn't have to reload
     const customKey = request.headers.get("x-gemini-key");
-    processLogEntry(data.id, raw_text, user?.id as string, customKey).catch(console.error);
+    const updatedEntry = await processLogEntry(data.id, raw_text, user?.id as string, customKey);
 
-    return NextResponse.json({ data }, { status: 201 });
-  } catch (e) {
-    return NextResponse.json({ error: "Invalid JSON", code: "VALIDATION_ERROR" }, { status: 400 });
+    return NextResponse.json({ data: updatedEntry || data }, { status: 201 });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message || "Invalid JSON", code: "VALIDATION_ERROR" }, { status: 400 });
   }
 }
 
@@ -106,8 +119,9 @@ Log entry: "${text}"
 
 Return ONLY a valid JSON object with these fields:
 - "activity_name": a short, clean, descriptive title for the actual activity performed (max 5 words). Do NOT just say "Logged Activity". If they say "2 hours coding", output "Coding". If they say "Played valorant", output "Valorant".
-- "duration_min": integer minutes. Look for time mentions. Default 60 if unsure.
+- "duration_min": integer minutes. Look for time mentions. Return 0 if NO time mention is found. Do NOT default to 1 hour.
 - "energy_level": "low", "medium", or "high".
+- "is_valid": boolean. true if this is a legitimate, understandable activity description. false if it is gibberish, random characters (e.g. 'asdf'), or completely nonsensical/unknown text.
 
 Return ONLY JSON, no explanation.`,
       });
@@ -115,11 +129,17 @@ Return ONLY JSON, no explanation.`,
       const cleaned = aiResponse.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
       const parsed = JSON.parse(cleaned);
 
+      if (!parsed.is_valid || (parsed.duration_min === 0) || parsed.activity_name === "Unrecognized Work") {
+        // If AI says it's invalid or no duration, we mark it as failed or return an error-like state
+        await supabase.from("log_entries").delete().eq("id", entryId);
+        throw new Error(!parsed.is_valid ? "Type a valid command or work description" : "Please include a valid duration");
+      }
+
       // Now pass the AI's cleaned extraction through our static scoring engine for consistent categorization
       const aiAssistedText = `${parsed.activity_name} ${text}`;
       const result = classifyActivityText(aiAssistedText, parsed.duration_min);
 
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from("log_entries")
         .update({
           activity_name: result.activityName,
@@ -130,19 +150,29 @@ Return ONLY JSON, no explanation.`,
           ai_confidence: 0.92,
           processing_status: "done",
         })
-        .eq("id", entryId);
+        .eq("id", entryId)
+        .select()
+        .single();
 
       if (updateError) console.error("Update error after AI:", updateError);
-      return; 
-    } catch (err) {
-      console.error("AI classification failed, falling back to keywords:", err);
+      return updated; 
+    } catch (err: any) {
+      console.error("AI classification failed:", err);
+      // If we already deleted the entry because of validation, re-throw
+      if (err.message.includes("valid command") || err.message.includes("valid hour")) {
+        throw err;
+      }
     }
   }
 
   // Fallback: Use our new Gamification Scoring Engine directly
   const result = classifyActivityText(text);
+  if (result.durationMin === 0) {
+     await supabase.from("log_entries").delete().eq("id", entryId);
+     throw new Error("Please specify a duration (e.g. 2 hours)");
+  }
 
-  await supabase
+  const { data: updated, error: lastError } = await supabase
     .from("log_entries")
     .update({
       activity_name: result.activityName,
@@ -153,5 +183,9 @@ Return ONLY JSON, no explanation.`,
       ai_confidence: 0.65,
       processing_status: "done",
     })
-    .eq("id", entryId);
+    .eq("id", entryId)
+    .select()
+    .single();
+
+  return updated;
 }

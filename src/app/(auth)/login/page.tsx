@@ -22,10 +22,14 @@ export default function LoginPage() {
         setIsLoading(false);
       }
       // If no error, the server action will redirect — don't setIsLoading(false)
-    } catch (error: unknown) {
-      // NEXT_REDIRECT throws — let it propagate
-      if (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) throw error;
-      if (typeof error === "string" && error === "NEXT_REDIRECT") throw error;
+    } catch (error: any) {
+      if (
+        (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) ||
+        (error?.digest?.includes("NEXT_REDIRECT")) ||
+        (typeof error === "string" && error === "NEXT_REDIRECT")
+      ) {
+        throw error;
+      }
       toast.error("An unexpected error occurred");
       setIsLoading(false);
     }
@@ -44,9 +48,14 @@ export default function LoginPage() {
       } else if (result?.url) {
         window.location.href = result.url;
       }
-    } catch (error: unknown) {
-      if (typeof error === "string" && error === "NEXT_REDIRECT") throw error;
-      if (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) throw error;
+    } catch (error: any) {
+      if (
+        (error instanceof Error && error.message?.includes("NEXT_REDIRECT")) ||
+        (error?.digest?.includes("NEXT_REDIRECT")) ||
+        (typeof error === "string" && error === "NEXT_REDIRECT")
+      ) {
+        throw error;
+      }
       toast.error("Failed to sign in with Google");
     } finally {
       setIsGoogleLoading(false);

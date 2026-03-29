@@ -13,8 +13,8 @@ import {
   Sparkles, Timer, Brain, ChevronRight, Flame,
 } from "lucide-react";
 import Link from "next/link";
-import NotificationPopup from "@/components/special/NotificationPopup";
 import { SCORING_RULES, calculateDailyMetrics } from "@/lib/scoring";
+import BreakdownModal from "@/components/special/BreakdownModal";
 
 interface StatCardProps {
   label: string;
@@ -25,16 +25,23 @@ interface StatCardProps {
   deltaType?: "positive" | "negative" | "neutral";
   index: number;
   color: string;
+  onClick?: () => void;
 }
 
-function StatCard({ label, value, suffix = "", icon, delta, deltaType = "neutral", index, color }: StatCardProps) {
+function StatCard({ label, value, suffix = "", icon, delta, deltaType = "neutral", index, color, onClick }: StatCardProps) {
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: index * 0.1 }} className="h-full">
-      <PixelCard className="h-full bg-[var(--surface-1)] block w-full">
+    <motion.div 
+      initial={{ opacity: 0, y: 20 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      transition={{ duration: 0.5, delay: index * 0.1 }} 
+      className="h-full cursor-pointer group"
+      onClick={onClick}
+    >
+      <PixelCard className="h-full bg-[var(--surface-1)] block w-full transition-shadow hover:shadow-[0_0_20px_rgba(255,255,255,0.05)]">
         <div className="p-6 h-full flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4">
-            <span className="text-[var(--muted-foreground)] text-sm font-medium">{label}</span>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300"
+            <span className="text-[var(--muted-foreground)] text-sm font-medium group-hover:text-white transition-colors">{label}</span>
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110"
               style={{ background: `${color}15`, color: color }}>
               {icon}
             </div>
@@ -44,9 +51,9 @@ function StatCard({ label, value, suffix = "", icon, delta, deltaType = "neutral
               <CountUp to={value} suffix={suffix} decimals={value % 1 !== 0 ? 1 : 0} />
             </div>
             {delta && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 bg-[var(--surface-2)] w-fit px-2 py-0.5 rounded-full border border-[var(--border)]">
                 {deltaType === "positive" ? <ArrowUpRight className="w-4 h-4 text-[#6EE7B7]" /> : deltaType === "negative" ? <ArrowDownRight className="w-4 h-4 text-[#F87171]" /> : null}
-                <span className={`text-xs font-semibold ${deltaType === "positive" ? "text-[#6EE7B7]" : deltaType === "negative" ? "text-[#F87171]" : "text-[var(--muted-foreground)]"}`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${deltaType === "positive" ? "text-[#6EE7B7]" : deltaType === "negative" ? "text-[#F87171]" : "text-[var(--muted-foreground)]"}`}>
                   {delta}
                 </span>
               </div>
@@ -68,7 +75,7 @@ function HeatmapGrid({ entries }: { entries: any[] }) {
   });
 
   const days = Array.from({ length: 35 }, (_, i) => {
-    const d = new Date("2026-03-22T12:00:00Z"); 
+    const d = new Date(); 
     d.setDate(d.getDate() - (34 - i));
     const dateStr = d.toISOString().split("T")[0];
     const dayEntries = entriesByDay[dateStr];
@@ -375,6 +382,9 @@ export default function DashboardPage() {
   const [entries, setEntries] = useState<any[]>([]);
   const [allEntries, setAllEntries] = useState<any[]>([]);
   const [goals, setGoals] = useState<any[]>([]);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+  const [breakdownTitle, setBreakdownTitle] = useState("Weekly Breakdown");
+
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -416,6 +426,11 @@ export default function DashboardPage() {
     loadData();
   }, []);
 
+  const handleOpenBreakdown = (title: string) => {
+    setBreakdownTitle(title);
+    setIsBreakdownOpen(true);
+  };
+
   if (loading || !stats) {
     return (
       <div className="min-h-[50vh] flex flex-col items-center justify-center">
@@ -425,13 +440,15 @@ export default function DashboardPage() {
     );
   }
 
-  const todayStr = "2026-03-22";
+  const today = new Date();
+  const todayStr = today.toISOString().split("T")[0];
   
   // Find Monday of this week so we can aggregate the "Weekly Score"
-  const refDate = new Date("2026-03-22T12:00:00Z");
+  const refDate = new Date();
   const monday = new Date(refDate);
   const dayOfWeek = refDate.getDay() === 0 ? 6 : refDate.getDay() - 1; // 0 for Monday, 6 for Sunday
   monday.setDate(refDate.getDate() - dayOfWeek);
+  monday.setHours(0,0,0,0);
   const mondayStr = monday.toISOString().split("T")[0];
 
   const thisWeekEntries = allEntries.filter(e => {
@@ -460,9 +477,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Onboarding / Daily Notifications */}
-      <NotificationPopup allEntries={allEntries} />
-
+      <BreakdownModal 
+        isOpen={isBreakdownOpen} 
+        onClose={() => setIsBreakdownOpen(false)} 
+        entries={thisWeekEntries} 
+        title={breakdownTitle}
+      />
       {/* Greeting Banner */}
       <motion.div
         initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
@@ -485,10 +505,10 @@ export default function DashboardPage() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard index={0} label="Weekly Score" value={displayPoints} suffix=" pts" icon={<Trophy className="w-5 h-5" />} delta={displayPoints >= 0 ? "On track" : "Needs work"} deltaType={displayPoints >= 0 ? "positive" : "negative"} color="#FBBF24" />
-        <StatCard index={1} label="Good Habits" value={displayGood} suffix="h" icon={<Zap className="w-5 h-5" />} delta="Productive" deltaType="positive" color="#6EE7B7" />
-        <StatCard index={2} label="Bad Habits" value={displayBad} suffix="h" icon={<TrendingDown className="w-5 h-5" />} delta="Distractions" deltaType={displayBad > 1 ? "negative" : "neutral"} color="#F87171" />
-        <StatCard index={3} label="Total Hours" value={stats.total_minutes / 60} suffix="h" icon={<Clock className="w-5 h-5" />} delta="This week" deltaType="neutral" color="#8BACFF" />
+        <StatCard index={0} label="Weekly Score" value={displayPoints} suffix=" pts" icon={<Trophy className="w-5 h-5" />} delta={displayPoints >= 0 ? "On track" : "Needs work"} deltaType={displayPoints >= 0 ? "positive" : "negative"} color="#FBBF24" onClick={() => handleOpenBreakdown("Weekly Breakdown")} />
+        <StatCard index={1} label="Good Habits" value={displayGood} suffix="h" icon={<Zap className="w-5 h-5" />} delta="Productive" deltaType="positive" color="#6EE7B7" onClick={() => handleOpenBreakdown("Productive Hours")} />
+        <StatCard index={2} label="Bad Habits" value={displayBad} suffix="h" icon={<TrendingDown className="w-5 h-5" />} delta="Distractions" deltaType={displayBad > 1 ? "negative" : "neutral"} color="#F87171" onClick={() => handleOpenBreakdown("Distraction Breakdown")} />
+        <StatCard index={3} label="Total Hours" value={stats.total_minutes / 60} suffix="h" icon={<Clock className="w-5 h-5" />} delta="This week" deltaType="neutral" color="#8BACFF" onClick={() => handleOpenBreakdown("Full Analysis")} />
       </div>
 
       {/* AI Insight Banner */}

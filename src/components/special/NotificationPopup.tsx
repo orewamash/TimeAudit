@@ -32,22 +32,41 @@ const TOUR_STEPS = [
   }
 ];
 
-export default function NotificationPopup({ allEntries = [] }: { allEntries?: any[] }) {
+export default function NotificationPopup({ allEntries: passedEntries = [] }: { allEntries?: any[] }) {
+  const [internalEntries, setInternalEntries] = useState<any[]>([]);
+  const entries = passedEntries.length > 0 ? passedEntries : internalEntries;
+
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [notifType, setNotifType] = useState<"tour" | "morning" | "missed" | "weekly" | null>(null);
   const [weeklyAnalysis, setWeeklyAnalysis] = useState<{ category: string, color: string, msg: string } | null>(null);
   const router = useRouter();
 
-  // Reference date matching user requirement
-  const CURRENT_DATE = new Date("2026-03-22T08:00:00Z");
+  // Load entries if not passed
+  useEffect(() => {
+    if (passedEntries.length === 0) {
+      const load = async () => {
+        try {
+          const res = await fetch("/api/entries?per_page=200");
+          const json = await res.json();
+          if (json.data) setInternalEntries(json.data);
+        } catch (e) {
+          console.error("Notifications data load fail", e);
+        }
+      };
+      load();
+    }
+  }, [passedEntries.length]);
+
+  // Dynamic current date
+  const CURRENT_DATE = new Date();
 
   useEffect(() => {
     // Small delay to let dashboard load before popping up
     const timer = setTimeout(() => {
       // Check for Addiction Penalty (e.g. >10 hours of good habits)
       const currentStr = CURRENT_DATE.toISOString().split("T")[0];
-      const todayEnt = allEntries.filter(e => e.logged_at.startsWith(currentStr));
+      const todayEnt = entries.filter(e => e.logged_at.startsWith(currentStr));
       const todayMetrics = calculateDailyMetrics(todayEnt);
       if (todayMetrics.addictionPenalty) {
         const lastAddict = localStorage.getItem("timeaudit_last_addiction");
@@ -63,13 +82,13 @@ export default function NotificationPopup({ allEntries = [] }: { allEntries?: an
       // First: Check if it's the end of the week (Sunday)
       const isSunday = CURRENT_DATE.getDay() === 0;
       
-      if (isSunday && lastWeekly !== currentStr && allEntries.length > 0) {
+      if (isSunday && lastWeekly !== currentStr && entries.length > 0) {
         // Find this week's Monday
         const monday = new Date(CURRENT_DATE);
         monday.setDate(CURRENT_DATE.getDate() - 6);
         const mondayStr = monday.toISOString().split("T")[0];
         
-        const thisWeekEntries = allEntries.filter(e => {
+        const thisWeekEntries = entries.filter(e => {
           const d = e.logged_at.split("T")[0];
           return d >= mondayStr && d <= currentStr;
         });
@@ -106,12 +125,17 @@ export default function NotificationPopup({ allEntries = [] }: { allEntries?: an
         return;
       }
       
-      if (!lastLogin) {
+      const tourCompleted = localStorage.getItem("timeaudit_tour_completed_v2");
+
+      // Heuristic: Only show tour to users with very few entries (truly new users)
+      // and only if they haven't seen it on this browser yet.
+      // This prevents "old" users from seeing the tour on every new device.
+      if (!tourCompleted && entries.length < 5) {
         setNotifType("tour");
         setIsOpen(true);
-      } else if (lastLogin !== currentStr) {
+      } else if (lastLogin && lastLogin !== currentStr) {
         // Calculate diff in days
-        const lastDate = new Date(lastLogin);
+        const lastDate = new Date(lastLogin as string);
         const todayDate = new Date(currentStr);
         const diffTime = Math.abs(todayDate.getTime() - lastDate.getTime());
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
@@ -128,11 +152,15 @@ export default function NotificationPopup({ allEntries = [] }: { allEntries?: an
     }, 1500);
 
     return () => clearTimeout(timer);
-  }, [allEntries]); // Re-run if allEntries changes in case they load async
+  }, [entries]); // Re-run if entries changes in case they load async
 
   const closePopup = () => {
     const currentStr = CURRENT_DATE.toISOString().split("T")[0];
     localStorage.setItem("timeaudit_last_login_date", currentStr);
+    
+    if (notifType === "tour") {
+      localStorage.setItem("timeaudit_tour_completed_v2", "true");
+    }
     
     if (notifType === "weekly") {
       localStorage.setItem("timeaudit_last_weekly_summary", currentStr);

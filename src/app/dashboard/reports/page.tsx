@@ -28,6 +28,7 @@ interface WeeklyReport {
 }
 
 import { SCORING_RULES, calculateDailyMetrics, GamificationDailyMetrics } from "@/lib/scoring";
+import BreakdownModal from "@/components/special/BreakdownModal";
 
 function buildWeeklyReports(entries: any[], allGoals: any[] = []): WeeklyReport[] {
   if (!entries || entries.length === 0) return [];
@@ -162,6 +163,10 @@ export default function ReportsPage() {
   const [selectedReport, setSelectedReport] = useState<WeeklyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [allEntries, setAllEntries] = useState<any[]>([]);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+  const [breakdownTitle, setBreakdownTitle] = useState("Weekly Breakdown");
+  const [breakdownEntries, setBreakdownEntries] = useState<any[]>([]);
 
   const loadReports = useCallback(async () => {
     try {
@@ -174,6 +179,7 @@ export default function ReportsPage() {
       
       const built = buildWeeklyReports(entriesJson.data || [], goalsJson.data || []);
       setReports(built);
+      setAllEntries(entriesJson.data || []);
     } catch (e) {
       console.error("Failed to load reports:", e);
     } finally {
@@ -202,6 +208,12 @@ export default function ReportsPage() {
   if (selectedReport) {
     return (
       <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="max-w-6xl mx-auto space-y-6">
+        <BreakdownModal 
+          isOpen={isBreakdownOpen} 
+          onClose={() => setIsBreakdownOpen(false)} 
+          entries={breakdownEntries} 
+          title={breakdownTitle}
+        />
         <button onClick={() => setSelectedReport(null)} className="text-sm font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-1.5 press-effect">
           <ArrowLeft className="w-4 h-4" /> Back to Reports
         </button>
@@ -225,12 +237,27 @@ export default function ReportsPage() {
           {/* Stats  */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             {[
-              { label: "Gamification Score", value: `${selectedReport.totalPoints} pts`, color: selectedReport.totalPoints >= 0 ? "text-[#6EE7B7]" : "text-[#F87171]", bg: selectedReport.totalPoints >= 0 ? "bg-[#6EE7B7]/10" : "bg-[#F87171]/10", icon: TrendingUp },
+              { label: "Gamification Score", value: `${selectedReport.totalPoints} pts`, color: selectedReport.totalPoints >= 0 ? "text-[#6EE7B7]" : "text-[#F87171]", bg: selectedReport.totalPoints >= 0 ? "bg-[#6EE7B7]/10" : "bg-[#F87171]/10", icon: TrendingUp, onClick: () => {
+                setBreakdownTitle(`Breakdown: ${selectedReport.weekStart}`);
+                // Use the week identifier from the report id (week-YYYY-MM-DD)
+                const weekStartDateStr = selectedReport.id.replace("week-", "");
+                const weekStart = new Date(weekStartDateStr + "T00:00:00Z");
+                const weekEnd = new Date(weekStart);
+                weekEnd.setDate(weekStart.getDate() + 7);
+
+                const filtered = allEntries.filter(e => {
+                  const d = new Date(e.logged_at);
+                  return d >= weekStart && d < weekEnd;
+                });
+                
+                setBreakdownEntries(filtered);
+                setIsBreakdownOpen(true);
+              }},
               { label: "Good Habits (h)", value: `${selectedReport.goodHours}h`, color: "text-[#6EE7B7]", bg: "bg-[#6EE7B7]/10", icon: Zap },
               { label: "Average (h)", value: `${selectedReport.avgHours}h`, color: "text-[#8BACFF]", bg: "bg-[#8BACFF]/10", icon: Clock },
               { label: "Bad Habits (h)", value: `${selectedReport.badHours}h`, color: "text-[#F87171]", bg: "bg-[#F87171]/10", icon: BarChart3 },
             ].map((stat, i) => (
-              <motion.div key={stat.label} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }}>
+              <motion.div key={stat.label} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.1 }} className="cursor-pointer" onClick={stat.onClick}>
                 <PixelCard className="h-full bg-[var(--surface-2)] border-none">
                   <div className="p-5 text-center flex flex-col items-center justify-center h-full">
                     <div className={`w-10 h-10 rounded-xl ${stat.bg} flex items-center justify-center mb-3`}>

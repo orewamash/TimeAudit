@@ -41,12 +41,8 @@ export async function signup(formData: FormData) {
   });
 
   if (createError) {
-    // If user already exists, try to sign in directly
     if (createError.message?.includes("already been registered") || createError.message?.includes("already exists")) {
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-      if (signInError) return { error: signInError.message };
-      revalidatePath("/", "layout");
-      redirect("/dashboard");
+      return { error: "An account with this email already exists. Please use the login page." };
     }
     return { error: createError.message };
   }
