@@ -16,6 +16,10 @@ export default function DashboardError({
     console.error("Dashboard error:", error);
   }, [error]);
 
+
+
+
+
   return (
     <div className="flex items-center justify-center min-h-[60vh] p-6">
       <motion.div
