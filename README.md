@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TimeAudit
+
+TimeAudit is an AI-powered SaaS that **gamifies productivity**. Instead of manual sorting, users just type what they did in plain English. A built-in AI extracts duration, energy, and categorizes habits instantly. With daily multipliers, burnout penalties, consistency heatmaps, and weekly insights, it turns your time log into an optimization routine.
+
+## How It Works
+
+1. **Type it in plain English** — "worked on the dashboard for 3 hours", "played valorant for 2 hours".
+2. **AI extracts the structure** — Gemini 2.0 Flash pulls the activity name, duration in minutes, and energy level (low / medium / high).
+3. **A deterministic scoring engine scores it** — every activity maps onto a tier of 30 `SCORING_RULES` (good / average / bad) that award or deduct points per hour and shift your energy.
+4. **Gamification reacts** — daily multipliers, an energy system that starts at 100, a **-20 burnout penalty** for spending 4+ hours on the same activity, consistency heatmaps, and streaks.
+
+The extraction is AI-powered, but the scoring is fully deterministic and transparent.
+
+## Features
+
+- **Natural-language logging** — type whatever you did, the AI handles parsing.
+- **Tempo AI Coach** — a streaming chat that knows your current-week category totals and coaches you. Bring your own Gemini key (BYOK) if you like.
+- **Consistency Heatmap** — a 5-week activity heatmap color-coded by daily points, plus a 30-day flame map on goals.
+- **Goals & streaks** — daily/weekly targets with streak tracking, best-streak stats, and a "Goal Crushed" confetti moment.
+- **Weekly reports** — 8-week trend charts (good/avg/bad hours, energy) with a tri-tier distribution bar and rule-based weekly insights.
+- **Energy & burnout** — energy shifts per activity and an "ENERGY CRITICAL" warning when you're drained.
+- **Point milestones** — 100-point daily milestone toasts.
+- **Scoring reference** — a dedicated page explaining exactly how every activity is scored.
+- **Categories** — fully customizable activity categories with colors.
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Auth & database | Supabase (SSR, RLS-protected tables, OAuth + email/password) |
+| AI | Vercel AI SDK v6 + Google Gemini 2.0 Flash |
+| Styling | Tailwind CSS v4, shadcn-style Radix / Base UI primitives |
+| Charts & animation | Hand-rolled SVG charts, Framer Motion, GSAP, Lenis |
+| State | Zustand |
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 18+
+- A Supabase project
+- A Google AI (Gemini) API key
+
+### Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/orewamash/TimeAudit.git
+cd TimeAudit
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Optional: the AI falls back to keyword-based extraction without it
+GOOGLE_GENERATIVE_AI_API_KEY=your_key_here
+```
 
-## Learn More
+Then apply the schema and start the app:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+# Apply docs/update_schema.sql to your Supabase database
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run start` | Start the production server |
+| `npm run lint` | Run ESLint |
+| `node scripts/setup-mock-user.mjs` | Create a test user (`testuser@timeaudit.com`) |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Pages
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Route | What it does |
+|-------|-------------|
+| `/` | Marketing landing page |
+| `/login`, `/signup`, `/onboarding` | Auth + 3-step onboarding |
+| `/dashboard` | Weekly overview, stat cards, heatmap, category donut, goal rings |
+| `/dashboard/log` | Natural-language entry logging with live AI classification |
+| `/dashboard/insights` | Tempo AI Coach chat + automated insights |
+| `/dashboard/reports` | 8-week trend reports |
+| `/dashboard/goals` | Goal CRUD, streaks, consistency map |
+| `/dashboard/scoring` | Read-only scoring rules reference |
+| `/dashboard/settings` | Profile, BYOK, preferences |
+| `/dashboard/settings/categories` | Category management |
